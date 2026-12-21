@@ -26,3 +26,17 @@ jobs:
         run: |
           python -m selective_fairness_audit example.csv > reproduced.json
           diff -u example_report.json reproduced.json
+      - name: Reproduce exact synthetic example
+        run: |
+          python -m selective_fairness_audit example.csv --exact-minimum > reproduced-exact.json
+          diff -u example_exact_report.json reproduced-exact.json
+      - name: Build and smoke-test installed wheel
+        run: |
+          python -m pip wheel --no-deps --wheel-dir dist .
+          python -m venv "$RUNNER_TEMP/audit-install"
+          "$RUNNER_TEMP/audit-install/bin/python" -m pip install --no-index --no-deps dist/*.whl
+          sample="$(realpath example.csv)"
+          expected="$(realpath example_exact_report.json)"
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/audit-install/bin/selective-fairness-audit" "$sample" --exact-minimum > installed.json
+          diff -u "$expected" installed.json
