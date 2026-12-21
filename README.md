@@ -13,6 +13,16 @@ python -m selective_fairness_audit example.csv
 python -m unittest -v
 ```
 
+Alternatively, install from a local clone (Python 3.10+):
+
+```bash
+python -m pip install .
+selective-fairness-audit example.csv
+selective-fairness-audit example.csv --exact-minimum
+```
+
+The same Python API and `python -m selective_fairness_audit` command remain available. Installing locally requires a setuptools build environment; the installed audit itself has no third-party runtime dependencies. This distribution is not represented as published on PyPI.
+
 To audit your own CSV, use the same command with your input filename. The file must have the headers `group,prediction` and optionally `weight`. Each prediction must be `0`, `1`, or blank (unknown). Weights default to 1, must be finite and nonnegative, and each group must have positive total weight. Other columns and ambiguous prediction strings are rejected. Group labels are nonempty strings, and exact label values are retained.
 
 Example input:

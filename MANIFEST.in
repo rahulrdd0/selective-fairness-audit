@@ -1,0 +1,2 @@
+include example.csv example_report.json example_exact_report.json
+include test_selective_fairness_audit.py test_exact_cli.py test_exact_disparity.py

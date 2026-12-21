@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "selective-fairness-audit"
+version = "0.2.1"
+description = "Finite-data group selection and coverage sensitivity audit for missing binary predictions"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+dependencies = []
+keywords = ["fairness", "selective prediction", "missing predictions", "sensitivity analysis"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: OS Independent",
+]
+
+[project.urls]
+Repository = "https://github.com/rahulrdd0/selective-fairness-audit"
+Issues = "https://github.com/rahulrdd0/selective-fairness-audit/issues"
+
+[project.scripts]
+selective-fairness-audit = "selective_fairness_audit:main"
+
+[tool.setuptools]
+py-modules = ["selective_fairness_audit"]
