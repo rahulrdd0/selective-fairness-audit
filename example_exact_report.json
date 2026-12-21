@@ -1,0 +1,91 @@
+{
+  "groups": [
+    {
+      "group": "A",
+      "rows": 4,
+      "missing_rows": 0,
+      "total_weight": 4.0,
+      "observed_weight": 4.0,
+      "missing_weight": 0.0,
+      "positive_weight": 2.0,
+      "coverage": 1.0,
+      "observed_selection_rate": 0.5,
+      "missing_as_negative_rate": 0.5,
+      "selection_lower": 0.5,
+      "selection_upper": 0.5
+    },
+    {
+      "group": "B",
+      "rows": 4,
+      "missing_rows": 2,
+      "total_weight": 4.0,
+      "observed_weight": 2.0,
+      "missing_weight": 2.0,
+      "positive_weight": 1.0,
+      "coverage": 0.5,
+      "observed_selection_rate": 0.5,
+      "missing_as_negative_rate": 0.25,
+      "selection_lower": 0.25,
+      "selection_upper": 0.75
+    },
+    {
+      "group": "C",
+      "rows": 2,
+      "missing_rows": 1,
+      "total_weight": 2.0,
+      "observed_weight": 1.0,
+      "missing_weight": 1.0,
+      "positive_weight": 0.0,
+      "coverage": 0.5,
+      "observed_selection_rate": 0.0,
+      "missing_as_negative_rate": 0.0,
+      "selection_lower": 0.0,
+      "selection_upper": 0.5
+    }
+  ],
+  "pairwise_gaps": [
+    {
+      "group_a": "A",
+      "group_b": "B",
+      "lower_a_minus_b": -0.25,
+      "upper_a_minus_b": 0.25,
+      "observed_a_minus_b": 0.0,
+      "missing_as_negative_a_minus_b": 0.25
+    },
+    {
+      "group_a": "A",
+      "group_b": "C",
+      "lower_a_minus_b": 0.0,
+      "upper_a_minus_b": 0.5,
+      "observed_a_minus_b": 0.5,
+      "missing_as_negative_a_minus_b": 0.5
+    },
+    {
+      "group_a": "B",
+      "group_b": "C",
+      "lower_a_minus_b": -0.25,
+      "upper_a_minus_b": 0.75,
+      "observed_a_minus_b": 0.5,
+      "missing_as_negative_a_minus_b": 0.25
+    }
+  ],
+  "max_min_disparity": {
+    "lower_continuous_relaxation": 0.0,
+    "upper_attainable": 0.75,
+    "observed_gap": 0.5,
+    "missing_as_negative_gap": 0.5
+  },
+  "exact_minimum": {
+    "gap": "0",
+    "rates": {
+      "A": "1/2",
+      "B": "1/2",
+      "C": "1/2"
+    },
+    "attainable_rate_counts": {
+      "A": 1,
+      "B": 3,
+      "C": 2
+    }
+  }
+}

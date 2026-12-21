@@ -9,8 +9,12 @@ import csv
 import json
 import math
 import sys
+from collections import defaultdict
 from dataclasses import asdict, dataclass
-from itertools import combinations
+from decimal import Decimal, InvalidOperation
+from fractions import Fraction
+from heapq import heapify, heappop, heappush
+from itertools import combinations, islice
 from numbers import Integral, Real
 from pathlib import Path
 from typing import Iterable, TextIO
@@ -165,7 +169,108 @@ def audit(rows: Iterable[Observation]) -> AuditReport:
     return AuditReport(tuple(summaries), tuple(pairs), disparity)
 
 
-def read_csv(stream: TextIO) -> Iterable[Observation]:
+EXACT_MAX_WEIGHT = 100_000
+EXACT_MAX_ROWS = 100_000
+EXACT_MAX_GROUPS = 1000
+
+
+@dataclass(frozen=True)
+class ExactMinimum:
+    gap: Fraction
+    rates: tuple[tuple[str, Fraction], ...]
+    attainable_rate_counts: tuple[tuple[str, int], ...]
+
+
+def exact_minimum(rows: Iterable[Observation], *,
+                  max_total_weight: int = EXACT_MAX_WEIGHT,
+                  max_rows: int = EXACT_MAX_ROWS,
+                  max_groups: int = EXACT_MAX_GROUPS) -> ExactMinimum | None:
+    """Minimize max-minus-min group selection over binary completions.
+
+    Accepts finite nonnegative integer-valued weights, with explicit resource
+    limits. Returns an exact minimum and a witness of simultaneously attainable
+    group rates, or None for a single group. This is finite-sample sensitivity,
+    not statistical inference; the existing continuous bound remains useful
+    for arbitrary noninteger weights.
+    """
+    for name, value in (("max_total_weight", max_total_weight),
+                        ("max_rows", max_rows), ("max_groups", max_groups)):
+        if isinstance(value, bool) or not isinstance(value, Integral) or value <= 0:
+            raise ValueError(f"{name} must be a positive integer")
+    totals = defaultdict(int)
+    positives = defaultdict(int)
+    missing = defaultdict(list)
+    combined_weight = 0
+    for index, row in enumerate(rows, 1):
+        if index > max_rows:
+            raise ValueError("row limit exceeded")
+        if not isinstance(row, Observation):
+            raise ValueError("expected Observation")
+        group, pred, weight = row.group, row.prediction, row.weight
+        if not isinstance(group, str) or not group.strip():
+            raise ValueError("group must be a nonempty string")
+        if pred is not None and (not isinstance(pred, Integral) or pred not in (0, 1)):
+            raise ValueError("prediction must be 0, 1 or None")
+        if (isinstance(weight, bool) or not isinstance(weight, Real)
+                or not 0 <= weight <= max_total_weight or weight != int(weight)):
+            raise ValueError("weight must be a nonnegative integer within the limit")
+        weight = int(weight)
+        combined_weight += weight
+        if combined_weight > max_total_weight:
+            raise ValueError("total weight limit exceeded")
+        totals[group] += weight
+        if len(totals) > max_groups:
+            raise ValueError("group limit exceeded")
+        if pred == 1:
+            positives[group] += weight
+        elif pred is None and weight:
+            missing[group].append(weight)
+    if not totals or any(w <= 0 for w in totals.values()):
+        raise ValueError("each group must have positive total weight")
+    if len(totals) == 1:
+        return None
+
+    names = sorted(totals)
+    rate_lists = []
+    for name in names:
+        # Bit j is set iff some subset of missing positive weights sums to j.
+        bits = 1
+        for weight in missing[name]:
+            bits |= bits << weight
+        rates = []
+        while bits:
+            low = bits & -bits
+            j = low.bit_length() - 1
+            rates.append(Fraction(positives[name] + j, totals[name]))
+            bits ^= low
+        rate_lists.append(rates)
+
+    # Smallest interval containing at least one point from every sorted list.
+    # A heap advances the group currently at the minimum. All choices across
+    # disjoint groups are independently attainable.
+    heap = [(rates[0], i, 0) for i, rates in enumerate(rate_lists)]
+    heapify(heap)
+    current = [rates[0] for rates in rate_lists]
+    high = max(current)
+    best = high - heap[0][0]
+    witness = tuple(current)
+    while best:
+        low, group_index, pos = heappop(heap)
+        new_pos = pos + 1
+        if new_pos == len(rate_lists[group_index]):
+            break
+        new_rate = rate_lists[group_index][new_pos]
+        current[group_index] = new_rate
+        high = max(high, new_rate)
+        heappush(heap, (new_rate, group_index, new_pos))
+        gap = high - heap[0][0]
+        if gap < best:
+            best, witness = gap, tuple(current)
+    return ExactMinimum(best, tuple(zip(names, witness)),
+                        tuple((n, len(r)) for n, r in zip(names, rate_lists)))
+
+
+def read_csv(stream: TextIO, *, exact_integer_weights: bool = False) -> Iterable[Observation]:
     """Read strict group,prediction[,weight] input; blank predictions are missing.
 
     Additional columns, duplicate headers, malformed rows, ambiguous
@@ -186,20 +291,42 @@ def read_csv(stream: TextIO) -> Iterable[Observation]:
         if token not in ("", "0", "1"):
             raise ValueError(f"CSV line {line}: prediction must be 0, 1 or blank")
         try:
-            weight = float(row.get("weight", "1"))
-        except ValueError as exc:
-            raise ValueError(f"CSV line {line}: weight must be numeric") from exc
+            token_weight = row.get("weight", "1")
+            if exact_integer_weights:
+                decimal = Decimal(token_weight)
+                if (not decimal.is_finite() or not 0 <= decimal <= EXACT_MAX_WEIGHT
+                        or decimal != decimal.to_integral_value()):
+                    raise ValueError("exact mode requires bounded nonnegative integer weights")
+                weight = int(decimal)
+            else:
+                weight = float(token_weight)
+        except (ValueError, InvalidOperation) as exc:
+            message = ("exact mode requires bounded nonnegative integer weights"
+                       if exact_integer_weights else "weight must be numeric")
+            raise ValueError(f"CSV line {line}: {message}") from exc
         yield Observation(row["group"], int(token) if token else None, weight)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("csv_file", type=Path, help="CSV with group,prediction[,weight]")
+    parser.add_argument("--exact-minimum", action="store_true",
+                        help="also compute the attainable minimum disparity for bounded integer weights")
     args = parser.parse_args(argv)
     try:
         with args.csv_file.open(encoding="utf-8-sig", newline="") as f:
-            result = audit(read_csv(f))
-        print(json.dumps(asdict(result), indent=2, allow_nan=False))
+            if args.exact_minimum:
+                rows = list(islice(read_csv(f, exact_integer_weights=True), EXACT_MAX_ROWS + 1))
+                exact = exact_minimum(rows)
+                output = asdict(audit(rows))
+                output["exact_minimum"] = None if exact is None else {
+                    "gap": str(exact.gap),
+                    "rates": dict((name, str(rate)) for name, rate in exact.rates),
+                    "attainable_rate_counts": dict(exact.attainable_rate_counts),
+                }
+            else:
+                output = asdict(audit(read_csv(f)))
+        print(json.dumps(output, indent=2, allow_nan=False))
     except (OSError, UnicodeError, csv.Error, ValueError) as exc:
         parser.exit(2, f"error: {exc}\n")
     return 0

@@ -45,6 +45,37 @@ Both groups have observed selection rate 0.5, but coverage is 1.0 for A and 0.5 
 
 The included [three-group example](example.csv) produces [this JSON report](example_report.json). All example records are synthetic.
 
+## Optional exact finite-completion minimum
+
+For integer-weight records, request the exact attainable minimum across all
+binary completions:
+
+```bash
+python -m selective_fairness_audit example.csv --exact-minimum
+```
+
+The existing report fields are unchanged; exact mode appends one
+`exact_minimum` object containing an exact rational gap, one simultaneously
+attainable rate per group (strings such as `"1/2"`), and the count of
+attainable rates in each group. A single group produces null. The result is
+a finite-data sensitivity calculation, not a confidence interval or a
+legal fairness finding. It returns a witness of rates, not individual
+missing-label assignments.
+
+Example: if A has one unknown binary prediction and B has one positive
+and one negative, the continuous lower bound is 0 but the exact gap is 1/2.
+For exact mode, CSV weights must be nonnegative integers (integer-valued
+decimal notation is accepted); input limits are 100,000 rows, 100,000
+combined weight, and 1,000 groups. Noninteger or excessive inputs fail
+with an explanatory error. The default audit still supports ordinary
+finite fractional weights.
+
+The optional mode computes reachable positive-weight sums using a
+bitset per group and finds the smallest range covering one attainable
+rate from each group using a heap and exact fractions. Its memory and time
+depend on weight totals as well as row counts. See
+[example exact report](example_exact_report.json).
+
 ## Interpretation and assumptions
 
 For each group, let W be total weight, O observed-prediction weight, P observed positive weight, and M missing-prediction weight. Thus W = O + M.
